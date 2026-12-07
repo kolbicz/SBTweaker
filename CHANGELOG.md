@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.2
+
+- Disable Parallax: a new switch that stops the wallpaper, icons, alerts and
+  app content from shifting as you tilt the device, on the Home Screen, the
+  Lock Screen and in apps, without turning on Reduce Motion. It applies right
+  away, with no respring. Excluded Apps keep their parallax.
+- Fast Keyboard: a new switch under Transitions, with its own duration
+  (0.01–1.00 s, default 0.01 = instant). The keyboard slides in and out at
+  that speed in every app, together with whatever the app moves along with
+  it, such as the input bar in WhatsApp. Dragging the keyboard away still
+  follows your finger. Excluded Apps leave it off.
+
 ## 1.5.1
 
 - Extra Top and Extra Bottom spacing now go down to -200 and Extra Left and

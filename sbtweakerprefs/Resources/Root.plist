@@ -292,7 +292,7 @@
 			<key>label</key>
 			<string>Transitions</string>
 			<key>footerText</key>
-			<string>Fast Page Transitions speeds up the slide when an app opens a new page — a chat, a post, a settings page — and when you go back. Fast Sheets speeds up sheets and pop-ups sliding up and closing — the share sheet and its AirDrop page, compose screens, alerts. Each duration is the longest that transition may take: 0.01 is instant, 1.00 is about stock speed. Swiping back or down still follows your finger. Changes apply right away, no respring needed.</string>
+			<string>Fast Page Transitions speeds up the slide when an app opens a new page — a chat, a post, a settings page — and when you go back. Fast Sheets speeds up sheets and pop-ups sliding up and closing — the share sheet and its AirDrop page, compose screens, alerts. Fast Keyboard speeds up the keyboard sliding in and out, together with whatever the app moves along with it, such as a chat's input bar. Each duration is the longest that transition may take: 0.01 is instant, 1.00 is about stock speed. Swiping back or down, or dragging the keyboard away, still follows your finger. Changes apply right away, no respring needed.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -352,11 +352,59 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>cz.kolbi.sbtweaker</string>
+			<key>key</key>
+			<string>fastKeyboard</string>
+			<key>label</key>
+			<string>Fast Keyboard</string>
+			<key>default</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cellClass</key>
+			<string>SBTNumberCell</string>
+			<key>defaults</key>
+			<string>cz.kolbi.sbtweaker</string>
+			<key>key</key>
+			<string>fastKeyboardDuration</string>
+			<key>label</key>
+			<string>Keyboard Duration</string>
+			<key>min</key>
+			<real>0.01</real>
+			<key>max</key>
+			<real>1.00</real>
+			<key>default</key>
+			<real>0.01</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Parallax</string>
+			<key>footerText</key>
+			<string>Stops the wallpaper, icons, alerts and app content from shifting as you tilt the device, without turning on Reduce Motion. Applies to the Home Screen, the Lock Screen and apps right away.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>cz.kolbi.sbtweaker</string>
+			<key>key</key>
+			<string>noParallax</string>
+			<key>label</key>
+			<string>Disable Parallax</string>
+			<key>default</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Inside Apps</string>
 			<key>footerText</key>
-			<string>SBTweaker does nothing inside excluded apps: Fast Copy, Fast Page Transitions and Fast Sheets stay off in them. Everything on the Home Screen and Lock Screen is unaffected.</string>
+			<string>SBTweaker does nothing inside excluded apps: Fast Copy, Fast Page Transitions, Fast Sheets and Fast Keyboard stay off and parallax stays on in them. Everything on the Home Screen and Lock Screen is unaffected.</string>
 		</dict>
 		<dict>
 			<key>cell</key>

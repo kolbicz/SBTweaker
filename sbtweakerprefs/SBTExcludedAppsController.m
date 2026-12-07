@@ -60,8 +60,9 @@ static NSString *const kSBTBundleIDKey = @"sbtBundleID";
         NSMutableArray *specifiers = [NSMutableArray array];
         PSSpecifier *group = [PSSpecifier emptyGroupSpecifier];
         [group setProperty:@"SBTweaker does nothing inside the apps switched on here: Fast Copy, "
-                            "Fast Page Transitions and Fast Sheets stay off in them. Switching an app "
-                            "on applies right away; after switching one off, reopen that app."
+                            "Fast Page Transitions, Fast Sheets and Fast Keyboard stay off and "
+                            "parallax stays on in them. Switching an app on applies right away; "
+                            "after switching one off, reopen that app."
                     forKey:@"footerText"];
         [specifiers addObject:group];
         for (NSDictionary *app in [self installedApps]) {

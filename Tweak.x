@@ -2740,18 +2740,24 @@ static BOOL sbt_is_springboard = NO;
 // pane, so app-side switches apply without a respring.
 //   bit 0        Fast Copy
 //   bit 1        Dismiss Spotlight after opening a result
+//   bit 2        Disable Parallax
 //   bit 3        Fast Page Transitions
 //   bit 4        Fast Sheets
+//   bit 5        Fast Keyboard
 //   bits 16-31   Fast Page Transitions duration in ms
 //   bits 32-47   Fast Sheets duration in ms
+//   bits 48-63   Fast Keyboard duration in ms
 
 static const char *const kSBTAppStateName = "cz.kolbi.sbtweaker/appState";
 #define SBT_APP_FAST_COPY          (1ULL << 0)
 #define SBT_APP_DISMISS_SPOTLIGHT  (1ULL << 1)
+#define SBT_APP_NO_PARALLAX        (1ULL << 2)
 #define SBT_APP_PAGE_TRANSITIONS   (1ULL << 3)
 #define SBT_APP_SHEETS             (1ULL << 4)
+#define SBT_APP_KEYBOARD           (1ULL << 5)
 #define SBT_APP_SLIDE_SHIFT        16
 #define SBT_APP_SHEETS_SHIFT       32
+#define SBT_APP_KEYBOARD_SHIFT     48
 static const double kNSMinDuration = 0.01, kNSMaxDuration = 1.0;
 
 static int sbt_app_state_token(void) {
@@ -2781,12 +2787,48 @@ static uint64_t sbt_app_state(void) {
 static uint64_t sbt_cached_app_state = 0;
 static BOOL sbt_app_excluded = NO;
 
-static void sbt_refresh_app_state(void) {
-    sbt_cached_app_state = sbt_app_excluded ? 0 : sbt_app_state();
+@interface UIView (SBTParallax)
++ (void)_beginSuspendingMotionEffectsForReason:(NSString *)reason;
++ (void)_endSuspendingMotionEffectsForReason:(NSString *)reason;
++ (void)_recenterMotionEffects;
+@end
+
+// Disable Parallax: suspends UIKit's motion effects (wallpaper, alerts, app
+// content shifting as the device tilts) with the same suspension UIKit uses
+// for screen mirroring, so nothing else changes the way Reduce Motion does.
+// UIKit keeps a reason given before its motion engine exists, and every
+// process (SpringBoard, the Lock Screen, apps) has an engine of its own.
+static NSString *const kSBTParallaxReason = @"cz.kolbi.sbtweaker.noParallax";
+static BOOL sbt_parallax_suspended = NO;
+
+static void sbt_apply_parallax(void) {
+    BOOL off = (sbt_cached_app_state & SBT_APP_NO_PARALLAX) != 0;
+    if (off == sbt_parallax_suspended) return;
+    Class view = [UIView class];
+    if (![view respondsToSelector:@selector(_beginSuspendingMotionEffectsForReason:)] ||
+        ![view respondsToSelector:@selector(_endSuspendingMotionEffectsForReason:)]) return;
+    sbt_parallax_suspended = off;
+    if (off) {
+        // Ease shifted views back to the centre first, as UIKit does before
+        // its own suspensions; a suspended engine stops updating them.
+        if ([view respondsToSelector:@selector(_recenterMotionEffects)])
+            [UIView animateWithDuration:0.25 animations:^{ [UIView _recenterMotionEffects]; }];
+        [UIView _beginSuspendingMotionEffectsForReason:kSBTParallaxReason];
+    } else {
+        [UIView _endSuspendingMotionEffectsForReason:kSBTParallaxReason];
+    }
 }
 
+static void sbt_refresh_app_state(void) {
+    sbt_cached_app_state = sbt_app_excluded ? 0 : sbt_app_state();
+    sbt_apply_parallax();
+}
+
+// Called from %ctor: the state is read right away, but UIKit is only touched
+// once the main queue runs.
 static void sbt_watch_app_state(void) {
-    sbt_refresh_app_state();
+    sbt_cached_app_state = sbt_app_excluded ? 0 : sbt_app_state();
+    dispatch_async(dispatch_get_main_queue(), ^{ sbt_apply_parallax(); });
     int watchToken;
     notify_register_dispatch(kSBTAppStateName, &watchToken, dispatch_get_main_queue(), ^(int t) {
         sbt_refresh_app_state();
@@ -2861,8 +2903,10 @@ static void sbt_publish_app_state(void) {
     uint64_t state = 0;
     if (sbc_pref_bool_live(CFSTR("fastCopy"))) state |= SBT_APP_FAST_COPY;
     if (sbc_pref_bool_live(CFSTR("dismissSpotlightAfterResult"))) state |= SBT_APP_DISMISS_SPOTLIGHT;
+    if (sbc_pref_bool_live(CFSTR("noParallax"))) state |= SBT_APP_NO_PARALLAX;
     if (sbc_pref_bool_live(CFSTR("noSlide"))) state |= SBT_APP_PAGE_TRANSITIONS;
     if (sbc_pref_bool_live(CFSTR("fastSheets"))) state |= SBT_APP_SHEETS;
+    if (sbc_pref_bool_live(CFSTR("fastKeyboard"))) state |= SBT_APP_KEYBOARD;
     double slide = MIN(kNSMaxDuration, MAX(kNSMinDuration, sbc_pref_double_live(CFSTR("noSlideDuration"))));
     // Until the Settings pane has migrated it, the key is missing; keep the
     // shared duration it used to have rather than the 0.01 default.
@@ -2871,8 +2915,11 @@ static void sbt_publish_app_state(void) {
         : slide;
     state |= (uint64_t)llround(slide * 1000.0) << SBT_APP_SLIDE_SHIFT;
     state |= (uint64_t)llround(sheets * 1000.0) << SBT_APP_SHEETS_SHIFT;
+    double keyboard = MIN(kNSMaxDuration, MAX(kNSMinDuration, sbc_pref_double_live(CFSTR("fastKeyboardDuration"))));
+    state |= (uint64_t)llround(keyboard * 1000.0) << SBT_APP_KEYBOARD_SHIFT;
     notify_set_state(token, state);
     sbt_cached_app_state = state;
+    sbt_apply_parallax();
     notify_post(kSBTAppStateName);
 }
 
@@ -2914,6 +2961,7 @@ static double ns_durationFor(uint64_t feature) {
     // bits empty; it then shares the page transition one as it used to.
     uint64_t sheetsMs = (state >> SBT_APP_SHEETS_SHIFT) & 0xFFFF;
     if (feature == SBT_APP_SHEETS && sheetsMs) ms = sheetsMs;
+    if (feature == SBT_APP_KEYBOARD) ms = (state >> SBT_APP_KEYBOARD_SHIFT) & 0xFFFF;
     if (ms == 0) return 0;
     return MIN(kNSMaxDuration, MAX(kNSMinDuration, ms / 1000.0));
 }
@@ -3269,6 +3317,126 @@ static void (^ns_clampedCompletion(void (^completion)(void)))(void) {
 %end
 
 %end // NoSlide
+
+static double sbt_keyboard_duration(void) {
+    return ns_durationFor(SBT_APP_KEYBOARD);
+}
+
+// ------------------------------------------------ fast keyboard
+//
+// The keyboard's slide is a set of spring animations UIKit adds in the app's
+// process (on UIInputSetHostView in the keyboard window, and on the
+// placeholder in the text effects window), a few milliseconds before the
+// keyboard notifications are posted. Two things make it fast:
+//
+// - The window that starts a keyboard animation opens the same clamp window
+//   as a page transition before UIKit adds anything: every
+//   UIInputViewAnimationStyle launchAnimation:... (the base class and the
+//   subclasses that replace it, which differ per iOS version) and the window
+//   controller's moveFromPlacement:... (UIInputWindowController up to iOS 18,
+//   UITrackingElementWindowController later). Only classes that implement the
+//   method themselves are hooked, and only the ones that exist.
+// - UIInputViewAnimationStyle's duration is capped, which is also the
+//   duration the keyboard notifications report, so apps that move their own
+//   views along (a chat's input bar) use it too.
+//
+// The window stays open until DidShow/DidHide/DidChangeFrame, or 1 s, so
+// what the app animates from the notifications is sped up as well. An
+// interactive dismissal (dragging the keyboard down in a scroll view) still
+// tracks the finger.
+
+%group Keyboard
+%hook UIInputViewAnimationStyle
+- (double)duration {
+    double original = %orig;
+    double d = sbt_keyboard_duration();
+    return (d > 0 && original > d) ? d : original;
+}
+%end
+%end
+
+static NSUInteger sbt_keyboard_token = 0;
+
+static void sbt_keyboard_end(void) {
+    ns_endClamp(sbt_keyboard_token);
+    sbt_keyboard_token = 0;
+}
+
+static void sbt_keyboard_begin(void) {
+    if (sbt_keyboard_token) return;  // one window per show/hide
+    double d = sbt_keyboard_duration();
+    if (d <= 0) return;
+    NSUInteger token = ns_startClamp(d);
+    sbt_keyboard_token = token;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        ns_endClamp(token);
+        if (sbt_keyboard_token == token) sbt_keyboard_token = 0;
+    });
+}
+
+static BOOL sbt_class_defines(Class cls, SEL sel) {
+    unsigned int n = 0;
+    Method *list = class_copyMethodList(cls, &n);
+    BOOL found = NO;
+    for (unsigned int i = 0; i < n && !found; i++) found = method_getName(list[i]) == sel;
+    free(list);
+    return found;
+}
+
+typedef void (*sbt_launch_imp)(id, SEL, id, id, id, id, BOOL);
+typedef void (*sbt_move_imp)(id, SEL, id, id, id, id);
+
+static void sbt_hook_keyboard_launch(const char *className) {
+    Class cls = objc_getClass(className);
+    SEL sel = @selector(launchAnimation:afterStarted:completion:forHost:fromCurrentPosition:);
+    if (!cls || !sbt_class_defines(cls, sel)) return;
+    Method m = class_getInstanceMethod(cls, sel);
+    sbt_launch_imp orig = (sbt_launch_imp)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(
+        ^(id me, id animations, id afterStarted, id completion, id host, BOOL fromCurrent) {
+            sbt_keyboard_begin();
+            orig(me, sel, animations, afterStarted, completion, host, fromCurrent);
+        }));
+}
+
+static void sbt_hook_keyboard_move(const char *className) {
+    Class cls = objc_getClass(className);
+    SEL sel = @selector(moveFromPlacement:toPlacement:starting:completion:);
+    if (!cls || !sbt_class_defines(cls, sel)) return;
+    Method m = class_getInstanceMethod(cls, sel);
+    sbt_move_imp orig = (sbt_move_imp)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(
+        ^(id me, id from, id to, id starting, id completion) {
+            sbt_keyboard_begin();
+            orig(me, sel, from, to, starting, completion);
+        }));
+}
+
+static void sbt_watch_keyboard(void) {
+    sbt_hook_keyboard_launch("UIInputViewAnimationStyle");
+    sbt_hook_keyboard_launch("_UIViewControllerKeyboardAnimationStyle");
+    sbt_hook_keyboard_launch("_UIKeyboardAnimatorAnimationStyle");
+    sbt_hook_keyboard_move("UIInputWindowController");
+    sbt_hook_keyboard_move("UITrackingElementWindowController");
+
+    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+    // WillChangeFrame comes first (before WillShow/WillHide), and apps often
+    // animate from it.
+    for (NSNotificationName n in @[UIKeyboardWillChangeFrameNotification,
+                                   UIKeyboardWillShowNotification,
+                                   UIKeyboardWillHideNotification])
+        [nc addObserverForName:n object:nil queue:nil usingBlock:^(__unused NSNotification *note) {
+            sbt_keyboard_begin();
+        }];
+    for (NSNotificationName n in @[UIKeyboardDidShowNotification, UIKeyboardDidHideNotification,
+                                   UIKeyboardDidChangeFrameNotification])
+        [nc addObserverForName:n object:nil queue:nil usingBlock:^(__unused NSNotification *note) {
+            // After this turn, so animations started by later observers of
+            // the same notification are still caught.
+            dispatch_async(dispatch_get_main_queue(), ^{ sbt_keyboard_end(); });
+        }];
+}
 
 // ------------------------------------------------ lock screen idle timeout
 //
@@ -3649,6 +3817,8 @@ static void sbt_icon_layout_notification(CFNotificationCenterRef center, void *o
     %init(FastCopy);
     %init(Layer);
     %init(Spotlight);
+    %init(Keyboard);
+    sbt_watch_keyboard();
     if (!sbt_is_springboard) {
         ns_hooked = [NSMutableSet set];
         %init(NoSlide);

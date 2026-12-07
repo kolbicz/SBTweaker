@@ -1,0 +1,8 @@
+Package: cz.kolbi.sbtweakerlite
+Name: SBTweaker Lite
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: App-injectable SBTweaker subset: drag coefficient 0.01, Fast Copy, fast page transitions and sheets (0.01 s). No settings.
+Maintainer: Christoph Kolbicz
+Author: Christoph Kolbicz
+Section: Tweaks

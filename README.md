@@ -48,19 +48,45 @@ or `roothide` package from the
   - Disable Screen Off Fade (screen off)
   - Disable Unlock Icon Fly-In
   - Fast Copy (the copy/paste menu appears instantly — also inside apps)
-- **Transitions**: Fast Page Transitions and Fast Sheets, each with its own
-  duration (0.01–1.00 s, default 0.01 = instant), speed up the slide
-  when an app opens a new page or goes back, including app-provided
-  transitions, and sheets and pop-ups sliding up and closing; swipe gestures are
-  unchanged and changes apply without a respring
+- **Transitions**: Fast Page Transitions, Fast Sheets and Fast Keyboard, each
+  with its own duration (0.01–1.00 s, default 0.01 = instant), speed up the
+  slide when an app opens a new page or goes back, including app-provided
+  transitions, sheets and pop-ups sliding up and closing, and the keyboard
+  sliding in and out together with what the app moves along with it (a chat's
+  input bar); swipe gestures are unchanged and changes apply without a respring
+- **Disable Parallax**: stops the wallpaper, icons, alerts and app content
+  shifting as the device tilts, on the Home Screen, the Lock Screen and in
+  apps, without turning on Reduce Motion; applies without a respring
 - **Excluded Apps**: SBTweaker installs no hooks in the apps listed there, so
-  Fast Copy, Fast Page Transitions and Fast Sheets stay off in them
+  Fast Copy, Fast Page Transitions, Fast Sheets and Fast Keyboard stay off and
+  parallax stays on in them
 
 All settings live in Settings → SBTweaker. Every feature is opt-in and off by
 default; enabling the master switch alone changes nothing. Layout controls
 apply live, switching them off included (except the Home Screen grid on
 iOS 17 and later, which needs a respring), and a respring button is included
 for changes that need one.
+
+## Version 1.5.2
+
+- Disable Parallax (`noParallax`; app state bit 2). Each process suspends
+  UIKit's motion effects with `+[UIView _beginSuspendingMotionEffectsForReason:]`
+  (the mechanism UIKit uses for screen mirroring) after recentring them, and
+  ends the suspension when the switch goes off. SpringBoard applies it as it
+  publishes the state; apps when they read it, at launch and on every change.
+- Fast Keyboard (`fastKeyboard`, `fastKeyboardDuration`; app state bit 5,
+  duration in bits 48-63). The keyboard's slide is a set of spring
+  animations UIKit adds in-process a few milliseconds before the keyboard
+  notifications, so the clamp window is opened where they start: every
+  `UIInputViewAnimationStyle` `launchAnimation:...` (the base class,
+  `_UIViewControllerKeyboardAnimationStyle`, `_UIKeyboardAnimatorAnimationStyle`)
+  and `moveFromPlacement:toPlacement:starting:completion:` on
+  `UIInputWindowController` (up to iOS 18) and
+  `UITrackingElementWindowController` (later). These are hooked at runtime,
+  only where the class exists and implements the method itself.
+  `-[UIInputViewAnimationStyle duration]` is capped as well, which is also the
+  duration the keyboard notifications report. The window stays open from
+  `UIKeyboardWillChangeFrame` until DidShow/DidHide/DidChangeFrame or 1 s.
 
 ## Version 1.5.1
 
