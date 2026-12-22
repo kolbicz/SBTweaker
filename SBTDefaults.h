@@ -36,6 +36,8 @@ static inline NSDictionary *SBTDefaultValues(void) {
             @"homeScale": @1.0,
             @"dockScaleEnabled": @NO,
             @"dockScale": @1.0,
+            @"dockBackgroundEnabled": @NO,
+            @"dockBackgroundOpacity": @1.0,
             @"iconLayoutBackupEnabled": @NO,
             @"hideAppLibrary": @NO,
             @"dtlHomeScreen": @NO,

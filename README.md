@@ -27,6 +27,8 @@ or `roothide` package from the
   device's own margins, so 0 everywhere is the stock layout
 - **Icon scale**: separate Home Screen and Dock scaling; the Home value applies
   in portrait and landscape
+- **Dock background**: opacity slider from 1 (stock) down to 0 (no background);
+  the icons are unaffected and it applies without a respring
 - **Hide App Library**: removes the App Library page
 - **Spotlight**: optionally dismisses Spotlight and clears its search field
   when you open a result, so leaving that app returns to the Home Screen
@@ -66,6 +68,13 @@ default; enabling the master switch alone changes nothing. Layout controls
 apply live, switching them off included (except the Home Screen grid on
 iOS 17 and later, which needs a respring), and a respring button is included
 for changes that need one.
+
+## Version 1.5.3
+
+- Dock background (`dockBackgroundEnabled`, `dockBackgroundOpacity`). On the
+  iPhone, `-[SBDockView setBackgroundAlpha:]` is scaled, so SpringBoard's own
+  fade towards Today View and the App Library still works. On the iPad, the
+  background view and shadow of `SBFloatingDockPlatterView` are scaled.
 
 ## Version 1.5.2
 

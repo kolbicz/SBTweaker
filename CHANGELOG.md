@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3
+
+- Dock Background: a new switch and opacity slider. 1 is the stock look and 0
+  removes the background completely; the icons stay fully visible. It applies
+  right away, with no respring.
+
 ## 1.5.2
 
 - Disable Parallax: a new switch that stops the wallpaper, icons, alerts and

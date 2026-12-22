@@ -2016,6 +2016,99 @@ static void sbc_apply_root_indicator_offset(SBRootFolderView *rootView) {
 %end
 %end
 
+// --------------------------------------------------------- Dock background
+//
+// Scales the opacity of the Dock's background and leaves the icons alone.
+//  - iPhone: -[SBDockView setBackgroundAlpha:] covers every background layer
+//    (material, image, highlight, Reduce Transparency). SpringBoard calls it
+//    while swiping to Today View or the App Library, so its own value is
+//    remembered and scaled instead of replaced.
+//  - iPad: the floating dock's platter has a background view and a shadow.
+
+@interface SBDockView : UIView
+- (void)setBackgroundAlpha:(double)alpha;
+@end
+
+@interface SBFloatingDockPlatterView : UIView
+- (UIView *)backgroundView;
+- (UIView *)shadowView;
+- (double)_maxShadowViewAlpha;
+@end
+
+static char kSBTDockStockAlphaKey;
+static char kSBTDockFadedKey;
+static NSHashTable *sbt_dock_backgrounds; // weak; main thread only
+
+static double sbt_dock_opacity(void) {
+    NSDictionary *p = sbc_prefs();
+    if (!prefBool(p, @"enabled") || !prefBool(p, @"dockBackgroundEnabled")) return 1.0;
+    return MIN(MAX(prefDouble(p, @"dockBackgroundOpacity"), 0.0), 1.0);
+}
+
+static void sbt_update_dock_background(UIView *view) {
+    if (!sbt_dock_backgrounds) sbt_dock_backgrounds = [NSHashTable weakObjectsHashTable];
+    [sbt_dock_backgrounds addObject:view];
+
+    // Never touch a stock Dock; write once more after the option goes off.
+    BOOL fade = sbt_dock_opacity() < 1.0;
+    if (!fade && !objc_getAssociatedObject(view, &kSBTDockFadedKey)) return;
+    objc_setAssociatedObject(view, &kSBTDockFadedKey, fade ? @YES : nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    if ([view respondsToSelector:@selector(setBackgroundAlpha:)]) {
+        NSNumber *stock = objc_getAssociatedObject(view, &kSBTDockStockAlphaKey);
+        [(SBDockView *)view setBackgroundAlpha:stock ? stock.doubleValue : 1.0];
+        return;
+    }
+    SBFloatingDockPlatterView *platter = (SBFloatingDockPlatterView *)view;
+    if ([platter respondsToSelector:@selector(backgroundView)])
+        [platter backgroundView].alpha = sbt_dock_opacity();
+    if ([platter respondsToSelector:@selector(shadowView)] &&
+        [platter respondsToSelector:@selector(_maxShadowViewAlpha)])
+        [platter shadowView].alpha = [platter _maxShadowViewAlpha]; // scaled by the hook
+}
+
+static void sbt_apply_dock_background(void) {
+    for (UIView *view in sbt_dock_backgrounds.allObjects) sbt_update_dock_background(view);
+}
+
+%group SpringBoard
+%hook SBDockView
+- (void)setBackgroundAlpha:(double)alpha {
+    objc_setAssociatedObject(self, &kSBTDockStockAlphaKey, @(alpha),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    %orig(alpha * sbt_dock_opacity());
+}
+// These two replace the background views, which start out opaque.
+- (void)setBackgroundView:(UIView *)view {
+    %orig;
+    sbt_update_dock_background(self);
+}
+- (void)_backgroundContrastDidChange:(id)notification {
+    %orig;
+    sbt_update_dock_background(self);
+}
+- (void)layoutSubviews {
+    %orig;
+    sbt_update_dock_background(self);
+}
+%end
+
+%hook SBFloatingDockPlatterView
+- (double)_maxShadowViewAlpha {
+    return %orig * sbt_dock_opacity();
+}
+- (void)setBackgroundView:(UIView *)view {
+    %orig;
+    sbt_update_dock_background(self);
+}
+- (void)layoutSubviews {
+    %orig;
+    sbt_update_dock_background(self);
+}
+%end
+%end
+
 // Belt and braces for state captured before the hooks were installed: clear
 // the ivars directly, like the original disable_app_library() did. Plural on
 // iOS 17.4+/18, singular on iOS 15–17.3.
@@ -3654,6 +3747,7 @@ static void sbc_apply(BOOL settingsChanged) {
           homeExL, homeExR, homeExT, homeExB, dockExL, dockExR, homeScale, dockScale);
 
     sbc_apply_drag_coefficient();
+    sbt_apply_dock_background();
 
     id iconCtrl = [%c(SBIconController) sharedInstance];
     if (!iconCtrl) { NSLog(@"[SBC] SBIconController missing"); return; }

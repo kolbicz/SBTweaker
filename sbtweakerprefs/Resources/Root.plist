@@ -191,6 +191,37 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>Dock Background</string>
+			<key>footerText</key>
+			<string>Opacity of the Dock's background: 1 is stock, 0 removes it. The icons stay fully visible.</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>defaults</key><string>cz.kolbi.sbtweaker</string>
+			<key>key</key><string>dockBackgroundEnabled</string>
+			<key>label</key><string>Customize Dock Background</string>
+			<key>default</key><false/>
+		</dict>
+		<dict>
+			<key>cellClass</key>
+			<string>SBTNumberCell</string>
+			<key>defaults</key>
+			<string>cz.kolbi.sbtweaker</string>
+			<key>key</key>
+			<string>dockBackgroundOpacity</string>
+			<key>label</key>
+			<string>Opacity</string>
+			<key>min</key>
+			<real>0</real>
+			<key>max</key>
+			<real>1</real>
+			<key>default</key>
+			<real>1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>App Library</string>
 			<key>footerText</key>
 			<string>Removes the App Library page from the Home Screen.</string>
